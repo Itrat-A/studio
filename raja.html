@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Virichi Tamil Check</title>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;700&family=Hind+Madurai:wght@400;500;600&family=Noto+Sans+Tamil:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#0f2a4a;--muted:#5a6e8a;--bg:#f1f6ff;--line:#d6e2f5;--blue:#2563eb;--navy:#14306b;--gold:#e3a416;--ok:#15803d;--okbg:#e6f6ec;--warn:#b45309;--warnbg:#fff3e0;
+--display:'Baloo Thambi 2','Hind Madurai',system-ui,sans-serif;--body:'Hind Madurai','Noto Sans Tamil',system-ui,sans-serif;--tamil:'Noto Sans Tamil','Hind Madurai',sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}
+button,textarea{font:inherit;color:inherit}
+header{background:linear-gradient(135deg,#14306b,#2563eb);color:#fff;padding:14px 16px}
+header div{max-width:680px;margin:0 auto;font-family:var(--display);font-weight:700;font-size:1.2rem}
+main{max-width:680px;margin:0 auto;padding:18px 16px 150px}
+h2{font-family:var(--display);margin:0;font-size:1.35rem}
+.sub{color:var(--muted);margin:2px 0 14px}
+.fld{background:#fff;border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:12px;padding:14px;margin-bottom:12px}
+.fld.ok{border-left-color:var(--ok)}
+.fld.rep{border-left-color:var(--blue)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.num{min-width:26px;text-align:center;font-weight:700;background:var(--navy);color:#fff;border-radius:7px;padding:0 6px}
+.chip{font-size:.78rem;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--warnbg);color:var(--warn)}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.rep{background:#e0eaff;color:var(--navy)}
+.tam{font-family:var(--tamil);font-size:1.3rem;line-height:1.8;margin:8px 0;white-space:pre-wrap}
+.en{color:var(--muted);font-size:.92rem}
+button.b{background:var(--blue);color:#fff;border:0;border-radius:10px;padding:11px 18px;cursor:pointer;font-weight:600}
+button.b.alt{background:#fff;color:var(--navy);border:1px solid var(--line)}
+button.b.wa{background:#1f9d55}
+button.lnk{background:none;border:0;color:var(--blue);cursor:pointer;padding:0}
+textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:var(--tamil);font-size:1.1rem;line-height:1.7}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px}
+.bar div{max-width:680px;margin:0 auto}
+.empty{padding:16px;border:1px dashed var(--line);border-radius:12px;color:var(--muted)}
+.toast{position:fixed;left:50%;bottom:110px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:9px 16px;border-radius:12px}
+</style>
+</head>
+<body>
+<header><div>Virichi Tamil Check</div></header>
+<main id="app"></main>
+<div class="bar" id="bar" hidden><div class="row"><span id="prog" class="grow" style="flex:1"></span><button class="b alt" id="copy">Copy my reply</button><button class="b wa" id="wa">Send on WhatsApp</button></div></div>
+<div class="toast" id="toast" hidden></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let data=null,state={},openN=null,KEY='';
+
+async function decode(h){
+  const kind=h[0];let b=h.slice(1).replace(/-/g,'+').replace(/_/g,'/');
+  const bin=atob(b.padEnd(Math.ceil(b.length/4)*4,'='));
+  let bytes=Uint8Array.from(bin,c=>c.charCodeAt(0));
+  if(kind==='z'){
+    const s=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    bytes=new Uint8Array(await new Response(s).arrayBuffer());
+  }
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+function toast(m){const t=$('#toast');t.textContent=m;t.hidden=false;setTimeout(()=>t.hidden=true,2500)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}}
+
+function replyText(){
+  const items=data.f;
+  if(items.every(x=>state[x.n]==='ok'))return 'Virichi Tamil check\nall ok';
+  let t='Virichi Tamil check\n';
+  items.forEach(x=>{const s=state[x.n];if(s==='ok')t+=x.n+': ok\n';else if(s)t+=x.n+': '+s+'\n'});
+  return t.trim();
+}
+function render(){
+  const items=data.f,done=items.filter(x=>state[x.n]).length;
+  $('#prog').textContent=done+' of '+items.length+' done';
+  $('#app').innerHTML=`<h2>${esc(data.t||'Tamil check')}</h2><p class="sub">For each line, tap Looks good, or Replace and type your Tamil. Then tap Send on WhatsApp.</p>
+  <div class="row" style="margin-bottom:12px"><button class="b alt" data-a="all">All look good</button></div>`+
+  items.map(x=>{
+    const s=state[x.n],isOk=s==='ok',isRep=s&&s!=='ok';
+    return `<div class="fld ${isOk?'ok':isRep?'rep':''}"><div class="row"><span class="num">${x.n}</span><b style="flex:1">${esc(x.l)}</b><span class="chip ${isOk?'ok':isRep?'rep':''}">${isOk?'Looks good':isRep?'Replaced':'Waiting'}</span></div>
+    <div class="tam" lang="ta">${esc(isRep?s:x.ta)}</div><div class="en">Meaning intended: ${esc(x.en)}</div>
+    ${openN===x.n?`<div style="margin-top:8px"><textarea id="t${x.n}" lang="ta" rows="3" aria-label="Your Tamil for line ${x.n}">${esc(isRep?s:x.ta)}</textarea><div class="row" style="margin-top:8px"><button class="b" data-a="save" data-n="${x.n}">Replace</button><button class="b alt" data-a="cancel">Cancel</button></div></div>`
+    :`<div class="row" style="margin-top:8px"><button class="b" data-a="ok" data-n="${x.n}">Looks good</button><button class="b alt" data-a="edit" data-n="${x.n}">Replace</button>${s?`<button class="lnk" data-a="clear" data-n="${x.n}">Undo</button>`:''}</div>`}</div>`;
+  }).join('');
+}
+document.addEventListener('click',e=>{
+  const a=e.target.closest('[data-a]');if(!a)return;const n=+a.dataset.n;
+  if(a.dataset.a==='ok')state[n]='ok';
+  else if(a.dataset.a==='all')data.f.forEach(x=>state[x.n]='ok');
+  else if(a.dataset.a==='edit')openN=n;
+  else if(a.dataset.a==='cancel')openN=null;
+  else if(a.dataset.a==='clear')delete state[n];
+  else if(a.dataset.a==='save'){
+    const v=document.getElementById('t'+n).value.trim(),orig=data.f.find(x=>x.n===n).ta;
+    if(!v){toast('Type the Tamil first');return}
+    state[n]=v===orig?'ok':v;openN=null;
+  }
+  save();render();
+});
+$('#copy').onclick=async()=>{try{await navigator.clipboard.writeText(replyText());toast('Copied. Paste it in WhatsApp.')}catch(e){prompt('Copy this reply',replyText())}};
+$('#wa').onclick=()=>{location.href='https://wa.me/?text='+encodeURIComponent(replyText())};
+
+(async()=>{
+  const h=location.hash.slice(1);
+  if(!h){$('#app').innerHTML='<div class="empty">Open the link Itrat sent you. It carries the Tamil lines to check.</div>';return}
+  try{data=await decode(h)}catch(e){$('#app').innerHTML='<div class="empty">This link looks cut off. Ask Itrat to send it again.</div>';return}
+  KEY='vr_'+h.length+'_'+h.slice(-24);
+  try{state=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+  $('#bar').hidden=false;render();
+})();
+</script>
+</body>
+</html>
